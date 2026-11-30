@@ -1,3 +1,23 @@
+"""Main training entry point (CIFAR-100, ImageNet, Tiny-ImageNet).
+
+Run from the repository root after ``pip install -e .``::
+
+    python tools/train.py --cfg configs/cifar100/kd/resnet32x4_resnet8x4.yaml --use_scheduler --adjust_temperature
+
+The YAML file is loaded first. Several command-line flags are then applied on
+top of it and always win, even when they are not given (their defaults are
+used): ``--epochs`` (100), ``--batch_size`` (128), ``--kd_weight`` (0.9) and
+``--base_temp`` (2.0) for KD / DKD / MLKD, the LR decay milestones, the trainer
+name and the DTS temperature settings. The full table is in docs/CONFIGS.md.
+
+``--use_scheduler`` turns DTS on; ``--reuse`` trains a baseline and then a DTS
+run back to back on two fresh students.
+
+``--wandb`` logs to Weights & Biases. Credentials are read from the
+``WANDB_API_KEY`` environment variable or ``~/.netrc`` (``wandb login``).
+
+This file must be run as a script: ``main()`` reads the module-level ``args``.
+"""
 import os
 import torch
 import torchvision
@@ -38,7 +58,9 @@ def main(cfg, resume, opts):
 
     if cfg.LOG.WANDB:
         try:
-            wandb.login()  # reads WANDB_API_KEY or ~/.netrc
+            # Credentials come from the WANDB_API_KEY environment variable or
+            # ~/.netrc (written by `wandb login`). Never put a key in this file.
+            wandb.login()
             wandb.init(project=f"{cfg.EXPERIMENT.PROJECT}_{tags[1]}->{tags[2]}", name=f"{tags[0]}: {cfg.SOLVER.TRAINER} + ls:{cfg.EXPERIMENT.LOGIT_STAND}", tags=tags)
 
         except:

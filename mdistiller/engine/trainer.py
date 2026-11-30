@@ -225,6 +225,27 @@ class BaseTrainer(object):
         return msg
 
 class DynamicTemperatureScheduler(BaseTrainer):
+    """Trainer implementing DTS, the Dynamic Temperature Scheduler ("ours").
+
+    Registered as ``"scheduler"`` in ``trainer_dict``. It trains like
+    ``BaseTrainer`` but, after every iteration, overwrites the distiller's
+    ``temperature`` attribute with the value computed by ``update_temperature``.
+
+    Requirements on the distiller:
+      * its loss must read ``self.temperature`` (KD, DKD, MLKD and DTKD do);
+      * ``forward_train`` must return ``(logits, losses_dict, loss_divergence)``
+        with ``loss_divergence = CE(teacher) - CE(student)`` on the batch.
+        Those distillers return the third value only when
+        ``cfg.SOLVER.TRAINER`` is ``"scheduler"`` (or ``"ourls"`` for MLKD).
+
+    Settings are read from ``cfg.SOLVER``: ``INIT_TEMPERATURE``,
+    ``MIN_TEMPERATURE``, ``MAX_TEMPERATURE``, ``ADJUST_TEMPERATURE`` and
+    ``CURVE_SHAPE``. All but ``CURVE_SHAPE`` are attached at runtime by
+    ``tools/train.py``; they are not declared in ``engine/cfg.py``.
+
+    Full description: docs/DTS_METHOD.md.
+    """
+
     def __init__(
         self,
         experiment_name,
@@ -254,6 +275,22 @@ class DynamicTemperatureScheduler(BaseTrainer):
             print("Skipping Temperature Update")
 
     def update_temperature(self, current_epoch, loss_divergence):
+        """Move the distillation temperature one step along the DTS schedule.
+
+        Called once per training iteration with the current (1-based) epoch.
+
+        1. Cosine decay over training:
+           ``cosine = 0.5 * (1 + cos(curve_shape * pi * epoch / max_epochs))``.
+        2. Optional boost (``ADJUST_TEMPERATURE``): with ``d = loss_divergence``
+           and ``s = d / (d + 1)``, the target is multiplied by ``s`` only when
+           ``s > 1``. That happens only for ``d < -1``, i.e. the student's
+           cross-entropy is more than 1 above the teacher's. ``s > 2``
+           (``-2 < d < -1``) is replaced by the constant 1.35.
+        3. The target ``init * cosine [* s]`` is clamped to
+           ``[min_temperature, max_temperature]``.
+        4. Smoothing with momentum 0.9 gives the new temperature, which is
+           written to ``distiller.module.temperature``.
+        """
         progress = torch.tensor(current_epoch / self.max_epochs)
         cosine_factor = 0.5 * (1 + torch.cos(self.curve_shape * torch.pi * progress))
 
@@ -460,6 +497,13 @@ class AugTrainer(BaseTrainer):
 
 
 class DynamicAugTrainer(DynamicTemperatureScheduler):
+    """DTS combined with the weak + strong augmentation loop used by MLKD.
+
+    Registered as ``"ourls"``. The temperature logic is a copy of
+    ``DynamicTemperatureScheduler``; only ``train_iter`` differs (it unpacks
+    the two augmented views, as ``AugTrainer`` does).
+    """
+
     def __init__(
             self,
             experiment_name,

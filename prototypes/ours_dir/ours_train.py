@@ -243,12 +243,15 @@ def train_knowledge_distillation(
     torch.save(student_model.state_dict(), "trained_studentDTAD.pth")
     return student_model
 
-def main(teacher, student, key):
+def main(teacher, student):
     # Define device
     teacher = teacher
     student = student
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    wandb.login(key=key)
+    # Credentials come from the WANDB_API_KEY environment variable or ~/.netrc
+    # (written by `wandb login`). The old --key command-line flag was removed
+    # so that a key never ends up in shell history or process lists.
+    wandb.login()
 
     # CIFAR-10 Data Preparation
     transform = transforms.Compose([
@@ -319,8 +322,7 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--exp_name", type=str, default="ours_train")
-    parser.add_argument("--key", type=str, required=True)
     parser.add_argument("--teacher", type=str, default="resnet32x4")
     parser.add_argument("--student", type=str, default="resnet8x4")
     args = parser.parse_args()
-    main(teacher=args.teacher, student=args.student, key=args.key)
+    main(teacher=args.teacher, student=args.student)

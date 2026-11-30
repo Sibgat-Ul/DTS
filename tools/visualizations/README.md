@@ -1,3 +1,11 @@
+> **Note for this repository.** The text below is the upstream
+> logit-standardization-KD README; the figure numbers refer to that paper, and
+> the `/home/ssq/...` paths are the upstream author's and must be replaced.
+> `correlation.ipynb` adds the repository root to `sys.path` relative to this
+> folder, so start Jupyter from `tools/visualizations/`.
+> `archive/correlation-autosave-checkpoint.ipynb` is an old Jupyter autosave of
+> `correlation.ipynb` (it was tracked under `.ipynb_checkpoints/`); it is kept
+> only so that nothing is lost.
 
 ## Reproduce Figure 3, 4, 5
 
